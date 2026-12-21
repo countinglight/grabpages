@@ -9,6 +9,7 @@ files:
 mac:
   icon: public/icon.png
   category: public.app-category.productivity
+  artifactName: GrabPages-${version}-mac-${arch}.${ext}
   target:
     - dmg
     - zip
@@ -23,6 +24,7 @@ linux:
     - AppImage
     - deb
   category: Utility
+  artifactName: GrabPages-${version}-linux-${arch}.${ext}
 nsis:
   artifactName: GrabPages-${version}-win-${arch}-setup.${ext}
   oneClick: false

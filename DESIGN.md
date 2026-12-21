@@ -415,3 +415,165 @@ tests/
 17. Start-directory scope excludes sibling branches and exclude-home rejects the
     root page.
 18. A depth-four or 200-page GUI crawl requests confirmation.
+
+## 11. Distribution architecture
+
+### 11.1 Decision
+
+Release 1 distributes GrabPages as native Electron packages through GitHub
+Releases and uses `grabpages.countinglight.com` as a public static discovery
+and download site. The website does not crawl pages. It is not a web conversion
+of the application and does not receive target URLs or generated PDFs.
+
+This decision minimizes setup for ordinary users without changing the core
+privacy and runtime model:
+
+```text
+grabpages.countinglight.com
+  static Cloudflare Worker assets
+        |
+        | public GitHub Releases API
+        v
+countinglight/grabpages
+        |
+        +-- macOS ARM64 / x64
+        +-- Windows x64 installer / portable
+        +-- Linux x64 AppImage / DEB
+```
+
+The installed application remains local-first. It uses Electron's isolated
+Chromium renderer for crawling and PDF generation, writes to user-selected
+paths, and exposes the same semantics through its GUI and CLI.
+
+### 11.2 Why a PWA is not the first release
+
+The Vue renderer alone cannot provide this product as a browser-only PWA.
+Cross-origin browser restrictions prevent arbitrary-site DOM inspection, and
+the regular web platform does not expose the existing hidden Chromium session,
+Electron print-to-PDF operation, local destination picker, or desktop
+filesystem contract.
+
+A hosted application would require a second execution environment:
+
+- an authenticated API and per-owner job model;
+- queueing and progress transport;
+- an isolated server-side Chromium worker;
+- SSRF and DNS-rebinding defenses for every navigation and redirect;
+- per-user, global CPU, duration, bandwidth, page, and output limits;
+- temporary object storage and deletion;
+- abuse monitoring, quota enforcement, operational support, and ongoing cost.
+
+Those requirements are materially different from publishing a static installer
+site and are specified separately in [spec-SPA.md](./spec-SPA.md) as post-1.0
+work. A future hosted beta may target users on iOS, Android, ChromeOS, or locked
+devices, but it must not be presented as a static PWA wrapper around the
+desktop renderer.
+
+### 11.3 Release-1 package matrix
+
+GitHub Actions builds each package on an operating system suitable for that
+artifact:
+
+| Runtime | Architecture | Formats | Status |
+| --- | --- | --- | --- |
+| macOS | arm64 | DMG, ZIP | Required |
+| macOS | x64 | DMG, ZIP | Required |
+| Windows | x64 | NSIS, portable EXE | Required |
+| Linux | x64 | AppImage, DEB | Required |
+
+Artifact names contain `GrabPages-<version>-<platform>-<arch>`. The platform
+workflow also publishes a matching `.sha256` file. Electron-builder generates
+the packages and consumes signing environment variables when they exist.
+
+Signing is optional during the initial bootstrap but is a production hardening
+requirement. The workflow must identify an unsigned matrix entry in its logs.
+Release notes and website guidance must not imply that an unsigned artifact has
+been verified by an operating-system trust store.
+
+### 11.4 Release ownership
+
+A `v<package-version>` tag is the release identity. The release workflow:
+
+1. checks out the exact tag;
+2. requires the tag and package version to match;
+3. runs type-checking, tests, the application build, and static-site checks;
+4. creates a GitHub Release if one does not exist;
+5. lets platform jobs upload their unique artifacts independently;
+6. verifies all expected assets after the matrix succeeds.
+
+Independent platform publication allows one operating system to recover
+without rebuilding all targets. It also means the GitHub page can become
+visible before the release is complete, so the final verification job is the
+authoritative completeness gate. Existing asset names are never overwritten;
+corrections use a new version.
+
+Signing credentials are injected through repository or protected GitHub
+environment secrets:
+
+- `MAC_CSC_LINK` and `MAC_CSC_KEY_PASSWORD`;
+- `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`;
+- `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`.
+
+No certificate, password, notarization token, Cloudflare token, or account
+identifier is stored in the repository.
+
+### 11.5 Static website
+
+The site uses the same Cloudflare Wrangler static-assets pattern as other
+Countinglight products:
+
+```text
+site/
+  index.html
+  downloads/
+  guide/
+  checksums/
+  changelog/
+  privacy/
+  assets/
+wrangler.site.jsonc
+```
+
+`wrangler.site.jsonc` owns the
+`grabpages.countinglight.com` custom domain. The site deployment workflow
+validates the required pages and then runs Wrangler with the configured
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
+
+The download page requests only public metadata from the latest
+`countinglight/grabpages` GitHub Release. It selects known asset-name patterns
+rather than accepting arbitrary user data. Direct GitHub links remain in the
+HTML as a fallback if the release API is unavailable.
+
+The website content-security policy permits the site's own scripts and styles,
+images from its own origin, and release metadata requests to
+`https://api.github.com`. It disallows framing, embedded objects, and
+third-party script execution.
+
+### 11.6 Release-1 user journey
+
+1. The user visits `grabpages.countinglight.com`.
+2. The page identifies the user's broad operating system and highlights a
+   supported package where the architecture can be determined.
+3. The user downloads from the official `countinglight/grabpages` release.
+4. The user optionally verifies the SHA-256 checksum.
+5. The operating system installs or runs GrabPages.
+6. The application performs all crawling, rendering, and PDF writing locally.
+
+This flow requires no Git, package manager, Node.js, Cloudflare account, or
+terminal for the normal GUI user. Source-oriented and automation users retain
+the repository, npm scripts, and packaged CLI.
+
+### 11.7 Later distribution work
+
+After Phase 1:
+
+- require signing and notarization for every supported platform;
+- add Electron auto-update feeds and staged rollout;
+- evaluate WinGet, Homebrew Cask, Flathub, and Snap;
+- add release smoke tests that launch packaged applications and exercise GUI
+  and CLI entry points;
+- consider a private hosted crawler only after the web security model in
+  `spec-SPA.md` passes a dedicated review.
+
+Package managers and auto-update do not replace the Cloudflare download page;
+they are additional delivery channels for the same tested release assets.

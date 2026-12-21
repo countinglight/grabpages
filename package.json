@@ -1,6 +1,6 @@
 {
   "name": "grabpages",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "private": true,
   "description": "Cross-platform website tree to PDF aggregator",
   "author": "Vlad Sadovsky <vlads_work@outlook.com>",
@@ -12,6 +12,9 @@
     "typecheck": "vue-tsc -b && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "build:site": "node scripts/check-site.mjs",
+    "preview:site": "npx wrangler@4.129.0 dev -c wrangler.site.jsonc --port 8788",
+    "deploy:site": "npm run build:site && npx wrangler@4.129.0 deploy -c wrangler.site.jsonc",
     "electron:dev": "vite --config vite.config.ts",
     "electron:build": "npm run build && electron-builder --config electron-builder.yml",
     "electron:build:mac": "npm run build && electron-builder --config electron-builder.yml --mac",

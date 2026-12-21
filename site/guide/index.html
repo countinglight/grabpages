@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="description" content="Install and use GrabPages to create an ordered PDF from a website." /><title>GrabPages guide</title><link rel="icon" href="/assets/grabpages-icon.png" /><link rel="stylesheet" href="/assets/site.css" /></head>
+  <body>
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img src="/assets/grabpages-icon.png" alt="" width="36" height="36" />GrabPages</a><nav aria-label="Main navigation"><a href="/downloads/">Downloads</a><a href="/guide/" aria-current="page">Guide</a><a href="/changelog/">Changelog</a><a href="https://github.com/countinglight/grabpages">GitHub</a></nav></div></header>
+    <main id="main" class="page prose">
+      <div class="container narrow">
+        <p class="eyebrow">Quick start</p><h1>Install and run a crawl.</h1>
+        <p class="lede">GrabPages is a local desktop application. It asks a target website for public pages, renders them with Chromium, and writes the result to a location you choose.</p>
+        <h2 id="installation">Installation</h2>
+        <h3>Windows</h3><p>Run the NSIS installer for a normal installation. If installation is restricted, download the portable executable and run it directly. Windows may show a SmartScreen warning when the release is not code-signed.</p>
+        <h3>macOS</h3><p>Open the DMG and drag GrabPages to Applications, or unpack the ZIP. Choose the Apple Silicon build for M-series Macs and the x64 build for Intel Macs. An unsigned initial release may require an explicit approval under Privacy &amp; Security.</p>
+        <h3>Linux</h3><p>Make the AppImage executable and run it, or install the DEB package on Debian-based distributions. The AppImage does not require system installation.</p>
+        <p class="notice">Before running a downloaded package, verify its checksum using the <a href="/checksums/">checksum guide</a>.</p>
+        <h2 id="first-crawl">First crawl</h2>
+        <ol class="steps">
+          <li><strong>Enter the first page.</strong><span>Use an absolute public <code>http://</code> or <code>https://</code> URL.</span></li>
+          <li><strong>Choose scope and depth.</strong><span>Start shallow while learning how a site's navigation behaves. Exact-host and start-directory scope prevent unrelated pages from entering the crawl.</span></li>
+          <li><strong>Select an output PDF.</strong><span>GrabPages writes a JSON manifest alongside the PDF with status, errors, extraction confidence, and page metadata.</span></li>
+          <li><strong>Start and review.</strong><span>Watch crawl, capture, assembly, and writing phases. A failed page does not disappear silently.</span></li>
+        </ol>
+        <h2 id="settings">Important settings</h2>
+        <dl class="settings-list">
+          <dt>Maximum depth</dt><dd>The number of links from the starting page. Depth 0 captures only that page.</dd>
+          <dt>Traversal</dt><dd>Breadth-first visits a whole depth before continuing; depth-first follows a branch; DOM order uses discovery order.</dd>
+          <dt>Scope</dt><dd>Exact host is the safe default. Domain scope may include sibling subdomains.</dd>
+          <dt>Content mode</dt><dd>Full page preserves the loaded document. Auto clean extracts readable content when confidence is sufficient; clean only rejects uncertain extraction.</dd>
+          <dt>robots.txt</dt><dd>Keep this enabled unless you own or are authorized to crawl the target and understand its automation policy.</dd>
+        </dl>
+        <h2 id="command-line">Command line</h2>
+        <p>The packaged application also provides silent CLI behavior for automation. Run the executable with <code>--help</code> for its complete option list. Required automation flags include <code>--url</code> and <code>--output</code>.</p>
+        <p><a href="/downloads/">Choose a package</a> · <a href="/privacy/">Read the privacy model</a> · <a href="https://github.com/countinglight/grabpages">View documentation on GitHub</a></p>
+      </div>
+    </main>
+    <footer><div class="container footer-inner"><span>GrabPages</span><a href="/privacy/">Privacy</a><a href="/checksums/">Checksums</a></div></footer>
+  </body>
+</html>
