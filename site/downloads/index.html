@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Download GrabPages for Windows, macOS, or Linux." />
+    <title>Download GrabPages</title>
+    <link rel="icon" href="/assets/grabpages-icon.png" />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <script src="/assets/downloads.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header"><div class="container header-inner">
+      <a class="brand" href="/"><img src="/assets/grabpages-icon.png" alt="" width="36" height="36" />GrabPages</a>
+      <nav aria-label="Main navigation"><a href="/downloads/" aria-current="page">Downloads</a><a href="/guide/">Guide</a><a href="/changelog/">Changelog</a><a href="https://github.com/countinglight/grabpages">GitHub</a></nav>
+    </div></header>
+    <main id="main" class="page">
+      <div class="container narrow">
+        <p class="eyebrow">Install GrabPages</p>
+        <h1>Download for your computer.</h1>
+        <p class="lede">Release files are published directly from GitHub Actions. The detected operating system is highlighted below; choose another package when you need a different format or architecture.</p>
+        <p class="release-note" data-release-label>Loading the latest release…</p>
+        <div class="download-grid">
+          <article class="download-card" data-platform-card="mac-arm64">
+            <span class="platform-label">macOS</span><h2>Apple Silicon</h2><p>For M1, M2, M3, M4, and later Apple Silicon Macs.</p>
+            <a class="button primary" data-download="mac-arm64.dmg" href="https://github.com/countinglight/grabpages/releases/latest">Download DMG</a>
+            <a class="text-link" data-download="mac-arm64.zip" href="https://github.com/countinglight/grabpages/releases/latest">ZIP alternative</a>
+            <a class="text-link checksum-link" data-download="mac-arm64.sha256" href="/checksums/">Checksum</a>
+          </article>
+          <article class="download-card" data-platform-card="mac-x64">
+            <span class="platform-label">macOS</span><h2>Intel</h2><p>For Intel-based Macs.</p>
+            <a class="button primary" data-download="mac-x64.dmg" href="https://github.com/countinglight/grabpages/releases/latest">Download DMG</a>
+            <a class="text-link" data-download="mac-x64.zip" href="https://github.com/countinglight/grabpages/releases/latest">ZIP alternative</a>
+            <a class="text-link checksum-link" data-download="mac-x64.sha256" href="/checksums/">Checksum</a>
+          </article>
+          <article class="download-card" data-platform-card="win-x64">
+            <span class="platform-label">Windows</span><h2>64-bit</h2><p>Use the installer for a regular setup, or the portable executable when installation is restricted.</p>
+            <a class="button primary" data-download="win-x64-setup.exe" href="https://github.com/countinglight/grabpages/releases/latest">Download installer</a>
+            <a class="text-link" data-download="win-x64-portable.exe" href="https://github.com/countinglight/grabpages/releases/latest">Portable EXE</a>
+            <a class="text-link checksum-link" data-download="win-x64.sha256" href="/checksums/">Checksum</a>
+          </article>
+          <article class="download-card" data-platform-card="linux-x64">
+            <span class="platform-label">Linux</span><h2>64-bit x86</h2><p>Use AppImage for a portable application or DEB for Debian and Ubuntu-based distributions.</p>
+            <a class="button primary" data-download="linux-x64.AppImage" href="https://github.com/countinglight/grabpages/releases/latest">Download AppImage</a>
+            <a class="text-link" data-download="linux-x64.deb" href="https://github.com/countinglight/grabpages/releases/latest">Download DEB</a>
+            <a class="text-link checksum-link" data-download="linux-x64.sha256" href="/checksums/">Checksum</a>
+          </article>
+        </div>
+        <aside class="notice"><strong>Security notice.</strong> During the initial release phase, downloads may be unsigned when platform signing credentials are not available. Your operating system can show a warning. Verify the SHA-256 checksum and only install files downloaded from the official <a href="https://github.com/countinglight/grabpages/releases">GitHub Releases page</a>.</aside>
+        <p><a href="/guide/#installation">Installation instructions</a> · <a href="/checksums/">Verify checksums</a> · <a href="/changelog/">Release notes</a></p>
+      </div>
+    </main>
+    <footer><div class="container footer-inner"><span>GrabPages</span><a href="/privacy/">Privacy</a><a href="https://github.com/countinglight/grabpages">Source code</a></div></footer>
+  </body>
+</html>

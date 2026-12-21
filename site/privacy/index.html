@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="description" content="GrabPages privacy model for local website crawling and PDF creation." /><title>GrabPages privacy</title><link rel="icon" href="/assets/grabpages-icon.png" /><link rel="stylesheet" href="/assets/site.css" /></head>
+  <body>
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img src="/assets/grabpages-icon.png" alt="" width="36" height="36" />GrabPages</a><nav aria-label="Main navigation"><a href="/downloads/">Downloads</a><a href="/guide/">Guide</a><a href="/changelog/">Changelog</a><a href="https://github.com/countinglight/grabpages">GitHub</a></nav></div></header>
+    <main id="main" class="page prose">
+      <div class="container narrow">
+        <p class="eyebrow">Privacy</p><h1>The crawl runs on your computer.</h1>
+        <p class="lede">The current GrabPages desktop distribution does not send target URLs, crawled pages, cookies, PDFs, or manifests to a Countinglight service.</p>
+        <h2>Local application data</h2><p>GrabPages stores the crawl session in Electron's local memory while it is active and writes the PDF and manifest to paths selected by the user. The crawl browser uses a separate local persistent Chromium session, primarily for normal browser behavior during the run.</p>
+        <h2>Requests to target websites</h2><p>When you start a crawl, your computer connects directly to the starting website and eligible linked pages. Those websites receive the same ordinary network information they would receive from a browser, subject to your chosen scope and robots policy.</p>
+        <h2>No hosted crawler</h2><p>The public website is only a static download and documentation site. It queries GitHub's public release API in your browser to show the latest installers. A hosted GrabPages crawler is not part of Phase 1.</p>
+        <h2>Manifests and credentials</h2><p>The JSON manifest includes crawl settings, URLs, page results, extraction diagnostics, and errors. It does not intentionally store access tokens or browser credentials. Review manifests before sharing them because URLs and page titles can reveal sensitive information.</p>
+        <h2>Source and releases</h2><p>The application source, release workflow, and artifacts are published in the <a href="https://github.com/countinglight/grabpages">countinglight/grabpages repository</a>. Verify downloaded files with the accompanying checksums.</p>
+        <p><a href="/downloads/">Back to downloads</a> · <a href="/guide/">User guide</a></p>
+      </div>
+    </main>
+    <footer><div class="container footer-inner"><span>GrabPages</span><a href="/downloads/">Downloads</a><a href="/checksums/">Checksums</a></div></footer>
+  </body>
+</html>

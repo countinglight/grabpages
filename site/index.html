@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="GrabPages turns a linked website tree into one ordered PDF, locally on Windows, macOS, or Linux." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="GrabPages" />
+    <meta property="og:description" content="Turn a linked website tree into one ordered PDF." />
+    <meta property="og:image" content="https://grabpages.countinglight.com/assets/grabpages-icon.png" />
+    <meta property="og:url" content="https://grabpages.countinglight.com/" />
+    <title>GrabPages - website tree to PDF</title>
+    <link rel="icon" href="/assets/grabpages-icon.png" />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <script src="/assets/downloads.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/"><img src="/assets/grabpages-icon.png" alt="" width="36" height="36" />GrabPages</a>
+        <nav aria-label="Main navigation">
+          <a href="/downloads/">Downloads</a>
+          <a href="/guide/">Guide</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/countinglight/grabpages">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <p class="eyebrow">Local desktop crawler</p>
+            <h1>Turn a website tree into one ordered PDF.</h1>
+            <p class="lede">GrabPages follows same-site links with Chromium, captures JavaScript-rendered pages, and combines them in a deterministic order. No Git, Node.js, or terminal required.</p>
+            <div class="actions">
+              <a class="button primary" data-os-download href="https://github.com/countinglight/grabpages/releases/latest">Download for your computer</a>
+              <a class="button secondary" href="/guide/">See the quick start</a>
+            </div>
+            <p class="download-status" data-download-status>Choose the installer for your operating system.</p>
+          </div>
+          <div class="document-preview" aria-label="Illustration of a website being combined into a PDF">
+            <div class="tree">
+              <span class="site-node root">Start page</span>
+              <span class="connector"></span>
+              <div class="children">
+                <span class="site-node">Page 1</span>
+                <span class="site-node">Page 2</span>
+                <span class="site-node">Page 3</span>
+              </div>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">↓</span>
+            <div class="pdf-sheet">
+              <span class="pdf-label">PDF</span>
+              <strong>One ordered document</strong>
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="band" id="features">
+        <div class="container">
+          <p class="eyebrow">Built for real websites</p>
+          <h2>Control the crawl. Keep the output.</h2>
+          <div class="cards">
+            <article class="card"><span class="number">01</span><h3>JavaScript-aware</h3><p>Chromium discovers links and renders pages after client-side content has loaded.</p></article>
+            <article class="card"><span class="number">02</span><h3>Predictable order</h3><p>Choose breadth-first, depth-first, or DOM-order traversal with host and path limits.</p></article>
+            <article class="card"><span class="number">03</span><h3>Clean or faithful</h3><p>Print complete pages or apply conservative main-content extraction before PDF capture.</p></article>
+            <article class="card"><span class="number">04</span><h3>Local by default</h3><p>The crawl and generated PDF remain on your computer. No hosted crawler receives your target URLs.</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="band band-alt">
+        <div class="container split">
+          <div><p class="eyebrow">One workflow</p><h2>From starting URL to a reviewable PDF.</h2></div>
+          <ol class="steps">
+            <li><strong>Choose a public starting page.</strong><span>Set scope, depth, ordering, and page limits.</span></li>
+            <li><strong>Select a local PDF destination.</strong><span>GrabPages creates a matching JSON manifest for diagnostics.</span></li>
+            <li><strong>Review progress and failures.</strong><span>Cancellation and per-page errors remain visible throughout the run.</span></li>
+          </ol>
+        </div>
+      </section>
+      <section class="band band-dark">
+        <div class="container cta">
+          <div><p class="eyebrow">Available for desktop</p><h2>Install without cloning a repository.</h2><p>Download a Windows, macOS, or Linux package from the latest GitHub Release.</p></div>
+          <a class="button primary light" href="/downloads/">Choose your download</a>
+        </div>
+      </section>
+      <section class="band">
+        <div class="container resource-links">
+          <a href="/privacy/"><strong>Privacy</strong><span>How local crawling and generated files are handled.</span></a>
+          <a href="/checksums/"><strong>Verify a download</strong><span>Check a release file's SHA-256 digest.</span></a>
+          <a href="https://github.com/countinglight/grabpages/releases"><strong>Release notes</strong><span>Version history, assets, and checksums.</span></a>
+        </div>
+      </section>
+    </main>
+    <footer><div class="container footer-inner"><span>GrabPages</span><a href="/privacy/">Privacy</a><span>Cross-platform desktop distribution</span></div></footer>
+  </body>
+</html>

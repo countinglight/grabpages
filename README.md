@@ -80,110 +80,156 @@ npm run electron:build:win
 npm run electron:build:linux
 ```
 
-Cross-platform artifacts generally need to be built and signed on their target
-operating system. The repository provides macOS DMG/ZIP, Windows NSIS/portable,
-and Linux AppImage/DEB targets.
-Windows artifacts use distinct, space-free names for the installer and portable
-executable so GitHub preserves their names and checksum entries.
+Cross-platform packages are built on their target operating systems because
+native signing and OS packaging are host-specific. Release 1 uses:
 
-## Agent-assisted GitHub releases
+| Platform | Architecture | Files |
+| --- | --- | --- |
+| macOS | Apple Silicon | DMG and ZIP |
+| macOS | Intel | DMG and ZIP |
+| Windows | x64 | NSIS installer and portable EXE |
+| Linux | x64 | AppImage and DEB |
 
-Repository-owned agent instructions live at
-`.github/skills/github-release/SKILL.md`. The skill plans a current-platform
-release by default and requires explicit approval before creating or updating a
-GitHub Release.
+Artifact names include version, platform, and architecture. Windows installer
+and portable names are intentionally distinct so GitHub and checksum tools do
+not conflate the two executable formats.
 
-### Prerequisites
+## Distribution
 
-- Run from the repository root on a clean `master` branch.
-- Install GitHub CLI and authenticate with `gh auth login`.
-- Configure `origin` as the SSH repository URL
-  (`git@github.com:vladsadovsky/grabpages.git`).
-- Install signing/notarization prerequisites for the current operating system
-  when producing a distributable signed build.
-- Update `package.json` to the intended semantic version and commit that change.
-- Create and push an annotated version tag pointing at the exact release commit:
+The primary user-facing entry point is
+`https://grabpages.countinglight.com/`. It is a static Cloudflare Worker site,
+not a hosted crawler. The browser requests the public latest-release metadata
+from `countinglight/grabpages` and presents the appropriate GitHub Release
+asset. Crawls still execute locally in the installed Electron application.
+
+This is deliberate: a conventional PWA can package the Vue interface but
+cannot inspect arbitrary websites from a browser origin, access Chromium's PDF
+renderer, or save desktop output in the same way as Electron. A hosted
+equivalent requires a separate server-side Chromium service plus SSRF defense,
+quotas, authentication, temporary storage, cleanup, and abuse controls. That
+architecture is specified for a later release in
+[doc/spec-SPA.md](./doc/spec-SPA.md); it is not required to install or use
+Release 1.
+
+The static site contains:
+
+- an OS- and architecture-aware download page;
+- installation and quick-start guidance;
+- checksum verification instructions;
+- release history links;
+- the local-first privacy model.
+
+### Website preview and validation
 
 ```bash
-git tag -a v0.1.0 -m "GrabPages v0.1.0"
-git push origin v0.1.0
+npm run build:site
+npm run preview:site
 ```
 
-The tag must match the package version. For example, package version `0.1.0`
-requires tag `v0.1.0`. The helper refuses to create a release tag implicitly.
+Wrangler preview uses port 8788. The site is served from `site/` according to
+`wrangler.site.jsonc`; the custom domain is
+`grabpages.countinglight.com`.
 
-### Plan the release
+A manual first deployment requires Cloudflare login:
 
-The default operation is a non-mutating plan:
+```bash
+npx wrangler@4.129.0 login
+npx wrangler@4.129.0 whoami
+npm run deploy:site
+```
+
+The `Deploy Website` GitHub Actions workflow validates the same files and
+deploys pushes to `master` that change the website. Configure these repository
+or GitHub environment secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Verify deployment with:
+
+```bash
+curl -I https://grabpages.countinglight.com/
+curl -I https://grabpages.countinglight.com/downloads/
+```
+
+## GitHub Actions releases
+
+The `Desktop Release` workflow runs on matching `v*` tags and can also be
+dispatched manually for an existing version tag. The tag must exactly match
+the `package.json` version; package version `1.0.0` therefore requires
+`v1.0.0`.
+
+The workflow:
+
+1. verifies the tag/version and runs type-checking, unit tests, the production
+   build, and site validation;
+2. creates the GitHub Release when it does not already exist;
+3. builds macOS ARM64, macOS x64, Windows x64, and Linux x64 in parallel;
+4. creates one platform/architecture SHA-256 file per job;
+5. uploads each job's files as soon as that platform succeeds;
+6. verifies the expected DMG, ZIP, installer, portable, AppImage, and DEB
+   asset names after all jobs complete.
+
+Because platform jobs publish independently, the release may become visible
+before every platform is present. Release 1 intentionally favors recovery of a
+single failed platform without rebuilding all four. The release is complete
+only after the verification job succeeds. Platform files are not overwritten:
+fix the packaging problem in a new version rather than replacing an immutable
+published asset.
+
+To release a validated version:
+
+```bash
+git tag -a v1.0.0 -m "GrabPages v1.0.0"
+git push origin v1.0.0
+```
+
+The current host can still be packaged and published through the guarded helper:
 
 ```bash
 node scripts/github-release-current.mjs --dry-run
 ```
 
-For another explicitly matching tag:
+Repository-owned agent instructions for that host-specific path are in
+`.github/skills/github-release/SKILL.md`. They require separate approval before
+publishing.
+
+### Signing and notarization
+
+The matrix is signing-ready but builds remain possible when credentials are not
+configured. An unsigned build must be reported honestly on the website and
+release notes, and users should verify its checksum.
+
+Configure GitHub secrets for production signing:
+
+| Secret | Purpose |
+| --- | --- |
+| `MAC_CSC_LINK` | Base64 or URL for the Apple signing certificate |
+| `MAC_CSC_KEY_PASSWORD` | Apple signing certificate password |
+| `APPLE_ID` | Apple notarization account |
+| `APPLE_APP_SPECIFIC_PASSWORD` | Apple app-specific notarization password |
+| `APPLE_TEAM_ID` | Apple developer team identifier |
+| `WIN_CSC_LINK` | Windows code-signing certificate location/data |
+| `WIN_CSC_KEY_PASSWORD` | Windows certificate password |
+
+Certificates and passwords must remain in GitHub secrets or the local
+release-owner environment; they must never be committed. Linux artifacts are
+not code-signed in Phase 1.
+
+### Release verification
+
+After the workflow:
 
 ```bash
-node scripts/github-release-current.mjs --dry-run --tag v0.1.0
+gh release view v1.0.0 \
+  --repo countinglight/grabpages \
+  --json tagName,name,isDraft,isPrerelease,url,assets
 ```
 
-The plan reports the repository, version, tag, target commit, current platform,
-architecture, build command, expected artifact names, existing-release state,
-and all blocking problems. A nonzero exit means the release is not ready.
-
-### Publish after approval
-
-Publishing must be a separate, explicitly approved step:
-
-```bash
-node scripts/github-release-current.mjs --publish
-```
-
-Optional inputs:
-
-```bash
-node scripts/github-release-current.mjs \
-  --publish \
-  --tag v0.1.0 \
-  --notes "First public preview."
-
-node scripts/github-release-current.mjs --publish --prerelease
-```
-
-The helper runs type-checking, tests, and the current-platform package build.
-It creates `release/*.sha256`, then either:
-
-- creates a GitHub Release with a concise summary plus generated release notes,
-  attaching current-platform distributables and the checksum file; or
-- adds missing current-platform distributables and checksums to an existing
-  release while preserving its title and notes.
-
-It refuses to overwrite an existing asset name. A published immutable release
-may therefore need to be handled manually or through a new version/tag; do not
-delete or recreate a release/tag as a workaround without separate approval.
-
-### Verification
-
-After publishing:
-
-```bash
-gh release view v0.1.0 \
-  --json name,isDraft,isPrerelease,url,assets,tagName
-```
-
-Confirm:
-
-- the tag points at the intended commit;
-- the title and notes are accurate;
-- only expected current-platform distributables and checksum files are attached;
-- the SHA-256 values match the downloaded files;
-- the release is marked prerelease only when intended.
-
-One run represents only the host platform and architecture. A macOS run does
-not complete Windows or Linux assets; run the same workflow on each target OS
-for a complete multi-platform release.
-
-No release, tag, package build, or upload occurs merely by planning or by
-adding the skill to the repository.
+Confirm the tag target, all twelve expected installer/checksum assets, and the
+workflow's signing state. A release may be upgraded later to signing-required,
+auto-updated, or package-manager delivery without changing the local-first
+desktop runtime.
 
 GUI and application architecture use local Vue state and focused composables.
 Pinia is intentionally deferred; the adoption conditions are listed in the

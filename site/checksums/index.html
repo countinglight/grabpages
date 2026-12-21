@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="description" content="Verify a GrabPages release download using SHA-256 checksums." /><title>Verify GrabPages downloads</title><link rel="icon" href="/assets/grabpages-icon.png" /><link rel="stylesheet" href="/assets/site.css" /></head>
+  <body>
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img src="/assets/grabpages-icon.png" alt="" width="36" height="36" />GrabPages</a><nav aria-label="Main navigation"><a href="/downloads/">Downloads</a><a href="/guide/">Guide</a><a href="/changelog/">Changelog</a><a href="https://github.com/countinglight/grabpages">GitHub</a></nav></div></header>
+    <main id="main" class="page prose">
+      <div class="container narrow">
+        <p class="eyebrow">Release integrity</p><h1>Verify a download.</h1>
+        <p class="lede">Every platform workflow publishes a <code>.sha256</code> file alongside its installers. Compare the digest for the exact file you downloaded before opening it.</p>
+        <h2>macOS or Linux</h2><pre><code>cd ~/Downloads
+sha256sum -c GrabPages-1.0.0-linux-x64.sha256
+# macOS:
+shasum -a 256 -c GrabPages-1.0.0-mac-arm64.sha256</code></pre>
+        <h2>Windows PowerShell</h2><pre><code>Get-FileHash .\GrabPages-1.0.0-win-x64-setup.exe -Algorithm SHA256
+Get-Content .\GrabPages-1.0.0-win-x64.sha256</code></pre>
+        <p>The computed digest and the matching line in the checksum file must be identical. Do not install a file whose digest differs.</p>
+        <aside class="notice"><strong>Use the official release.</strong> Download the installer and its checksum from the same <a href="https://github.com/countinglight/grabpages/releases/latest">countinglight/grabpages release</a>.</aside>
+        <p><a href="/downloads/">Back to downloads</a> · <a href="/privacy/">Privacy model</a></p>
+      </div>
+    </main>
+    <footer><div class="container footer-inner"><span>GrabPages</span><a href="/privacy/">Privacy</a><a href="/guide/">Guide</a></div></footer>
+  </body>
+</html>

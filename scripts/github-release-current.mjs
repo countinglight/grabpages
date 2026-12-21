@@ -61,12 +61,12 @@ function currentPlatform(version) {
       arch: process.arch,
       buildCommand: 'electron:build:mac',
       expectedAssets: [
-        `GrabPages-${version}-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg`,
-        `GrabPages-${version}-${process.arch === 'arm64' ? 'arm64' : 'x64'}-mac.zip`,
+        `GrabPages-${version}-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg`,
+        `GrabPages-${version}-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`,
       ],
       artifactPattern: (name, version) =>
-        name === `GrabPages-${version}-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg` ||
-        name === `GrabPages-${version}-${process.arch === 'arm64' ? 'arm64' : 'x64'}-mac.zip`,
+        name === `GrabPages-${version}-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg` ||
+        name === `GrabPages-${version}-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`,
     }
   }
   if (process.platform === 'win32') {

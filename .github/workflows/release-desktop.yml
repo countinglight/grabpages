@@ -1,0 +1,167 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, for example v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grabpages-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve and verify tag
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          VERSION="$(node -p "require('./package.json').version")"
+          test "$TAG" = "v$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:site
+
+      - name: Create release if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "GrabPages ${TAG#v}" \
+              --generate-notes
+          fi
+
+  publish-platform:
+    name: Publish ${{ matrix.label }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS arm64
+            runner: macos-latest
+            platform: mac
+            arch: arm64
+            build: "npm run electron:build:mac -- --arm64"
+          - label: macOS x64
+            runner: macos-latest
+            platform: mac
+            arch: x64
+            build: "npm run electron:build:mac -- --x64"
+          - label: Windows x64
+            runner: windows-latest
+            platform: win
+            arch: x64
+            build: "npm run electron:build:win -- --x64"
+          - label: Linux x64
+            runner: ubuntu-latest
+            platform: linux
+            arch: x64
+            build: "npm run electron:build:linux -- --x64"
+    runs-on: ${{ matrix.runner }}
+    env:
+      PACKAGE_VERSION: ${{ needs.prepare.outputs.tag }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Report signing mode
+        shell: bash
+        env:
+          IS_SIGNING_READY: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_LINK != '' && secrets.APPLE_ID != '' || matrix.platform == 'win' && secrets.WIN_CSC_LINK != '' || matrix.platform == 'linux' }}
+        run: |
+          if [[ "$IS_SIGNING_READY" == "true" ]]; then
+            echo "${{ matrix.label }} signing inputs are configured."
+          else
+            echo "::warning::${{ matrix.label }} will be built without signing credentials."
+          fi
+
+      - name: Build installer artifacts
+        shell: bash
+        env:
+          CSC_LINK: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_LINK || matrix.platform == 'win' && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || matrix.platform == 'win' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+        run: ${{ matrix.build }}
+
+      - name: Prepare release upload
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.tag }}
+        run: |
+          VERSION="${PACKAGE_VERSION#v}"
+          export PACKAGE_VERSION="$VERSION"
+          node scripts/create-release-checksums.mjs "${{ matrix.platform }}" "${{ matrix.arch }}"
+
+      - name: Upload platform assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release upload "$TAG" release-upload/* --repo "$GITHUB_REPOSITORY"
+
+  verify:
+    name: Verify complete release
+    needs: [prepare, publish-platform]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify expected asset names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets > release.json
+          cat release.json
+          for suffix in \
+            mac-arm64.dmg mac-arm64.zip \
+            mac-x64.dmg mac-x64.zip \
+            win-x64-setup.exe win-x64-portable.exe \
+            linux-x64.AppImage linux-x64.deb \
+            mac-arm64.sha256 mac-x64.sha256 \
+            win-x64.sha256 linux-x64.sha256; do
+            jq -e --arg suffix "$suffix" '.assets | map(.name) | any(endswith($suffix))' release.json
+          done
