@@ -124,9 +124,34 @@ jobs:
       - name: Build installer artifacts
         shell: bash
         env:
-          CSC_LINK: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_LINK || matrix.platform == 'win' && secrets.WIN_CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ matrix.platform == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || matrix.platform == 'win' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
-        run: ${{ matrix.build }}
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          unset CSC_LINK CSC_KEY_PASSWORD
+          if [[ "${{ matrix.platform }}" == "mac" && -n "$MAC_CSC_LINK" ]]; then
+            export CSC_LINK="$MAC_CSC_LINK"
+            export CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+          elif [[ "${{ matrix.platform }}" == "win" && -n "$WIN_CSC_LINK" ]]; then
+            export CSC_LINK="$WIN_CSC_LINK"
+            export CSC_KEY_PASSWORD="$WIN_CSC_KEY_PASSWORD"
+          fi
+          ${{ matrix.build }} --publish never
+
+      - name: Normalize Linux artifact names
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [[ -f "release/GrabPages-$VERSION-linux-x86_64.AppImage" ]]; then
+            mv "release/GrabPages-$VERSION-linux-x86_64.AppImage" \
+              "release/GrabPages-$VERSION-linux-x64.AppImage"
+          fi
+          if [[ -f "release/GrabPages-$VERSION-linux-amd64.deb" ]]; then
+            mv "release/GrabPages-$VERSION-linux-amd64.deb" \
+              "release/GrabPages-$VERSION-linux-x64.deb"
+          fi
 
       - name: Prepare release upload
         shell: bash
