@@ -25,6 +25,10 @@ linux:
     - deb
   category: Utility
   artifactName: GrabPages-${version}-linux-${arch}.${ext}
+appImage:
+  artifactName: GrabPages-${version}-linux-x64.${ext}
+deb:
+  artifactName: GrabPages-${version}-linux-x64.${ext}
 nsis:
   artifactName: GrabPages-${version}-win-${arch}-setup.${ext}
   oneClick: false
