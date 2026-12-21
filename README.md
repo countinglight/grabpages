@@ -138,12 +138,28 @@ npx wrangler@4.129.0 whoami
 npm run deploy:site
 ```
 
-The `Deploy Website` GitHub Actions workflow validates the same files and
-deploys pushes to `master` that change the website. Configure these repository
-or GitHub environment secrets:
+The `Deploy Website` GitHub Actions workflow:
 
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
+- validates the site on pull requests, pushes, and new releases: required
+  files, every internal link and `#anchor`, and that each download link on
+  `/downloads/` matches an asset in the latest GitHub Release
+  (`node scripts/check-site.mjs --release`);
+- deploys pushes to `master` that change the website (or a manual run on
+  `master`) with Wrangler, then checks every page on the live domain and that
+  unknown paths return the 404 page.
+
+Configure these repository secrets (Settings > Secrets and variables >
+Actions):
+
+- `CLOUDFLARE_API_TOKEN`: a token with the **Edit Cloudflare Workers**
+  template permissions (Workers Scripts: Edit, Workers Routes: Edit, and
+  Zone: Read for `countinglight.com` so the custom domain can be attached);
+- `CLOUDFLARE_ACCOUNT_ID`: the 32-character hex account ID from the
+  Cloudflare dashboard.
+
+The workflow strips stray whitespace from both secrets and stops with a clear
+error when either is missing or malformed. The `countinglight.com` zone must
+be in the same Cloudflare account.
 
 Verify deployment with:
 
