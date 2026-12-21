@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
+    "electron-updater": "^6.8.11",
     "pdf-lib": "^1.17.1",
     "tldts": "^7.0.19",
     "vue": "^3.5.24",

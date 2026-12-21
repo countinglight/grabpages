@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { isCliInvocation, runCli } from './cli.js'
+import { checkForUpdatesInteractively, startBackgroundUpdateCheck } from './services/appUpdater.js'
 import { closeActiveCrawl, registerIpcHandlers } from './ipc/registerIpcHandlers.js'
 import { IPC_CHANNELS } from '../shared/contracts/channels.js'
 import type { Appearance } from '../shared/contracts/crawl.js'
@@ -38,8 +39,37 @@ app.whenReady().then(async () => {
 
   registerIpcHandlers(() => mainWindow)
   createApplicationMenu()
+  if (args.includes('--smoke-test')) {
+    await runGuiSmokeTest()
+    return
+  }
   await createWindow()
+  startBackgroundUpdateCheck(() => mainWindow)
 })
+
+/**
+ * Used by release smoke tests: open the real window, confirm the renderer
+ * loaded and the preload bridge is present, then exit with a status code.
+ */
+async function runGuiSmokeTest(): Promise<void> {
+  const timer = setTimeout(() => {
+    process.stderr.write('GUI smoke test timed out.\n')
+    app.exit(1)
+  }, 60_000)
+  try {
+    await createWindow()
+    const result = await mainWindow!.webContents.executeJavaScript(
+      `({ bridge: typeof window.grabpages?.startCrawl === 'function', mounted: (document.querySelector('#app')?.childElementCount ?? 0) > 0, title: document.title })`,
+    )
+    clearTimeout(timer)
+    process.stdout.write(`GUI smoke test: ${JSON.stringify(result)}\n`)
+    app.exit(result.bridge && result.mounted ? 0 : 1)
+  } catch (error) {
+    clearTimeout(timer)
+    process.stderr.write(`GUI smoke test failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    app.exit(1)
+  }
+}
 
 app.on('before-quit', () => {
   void closeActiveCrawl()
@@ -159,6 +189,11 @@ function createApplicationMenu(): void {
             detail: helpDetail,
             buttons: ['OK'],
           }),
+      },
+      { type: 'separator' },
+      {
+        label: 'Check for Updates…',
+        click: () => void checkForUpdatesInteractively(),
       },
     ],
   }

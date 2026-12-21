@@ -210,6 +210,34 @@ Repository-owned agent instructions for that host-specific path are in
 `.github/skills/github-release/SKILL.md`. They require separate approval before
 publishing.
 
+### Packaged smoke tests
+
+Each release job launches the packaged app before uploading anything. The
+smoke test checks `--version` and `--help`, crawls a local fixture site
+through the CLI into a PDF and manifest, and opens the GUI with
+`--smoke-test`, which exits once the renderer and preload bridge are loaded.
+macOS x64 is packaged on an Apple silicon runner and is not launched. Run it
+locally after packaging:
+
+```bash
+npx electron-builder --config electron-builder.yml --linux dir --publish never
+xvfb-run -a node scripts/smoke-test-package.mjs linux x64   # or: mac arm64, win x64
+```
+
+### Auto-update
+
+Installed builds check GitHub Releases on launch and from **Help > Check for
+Updates**, download in the background, and offer to restart. The Windows
+installer, the macOS app, and the Linux AppImage update themselves. The Windows
+portable build and the `.deb` package point users to the downloads page
+instead. macOS only installs updates for signed builds, so unsigned macOS
+copies report the failure and link to the downloads page. Set
+`GRABPAGES_DISABLE_UPDATES=1` to turn checks off.
+
+The release workflow uploads the `.blockmap` files and merges each job's
+`latest*.yml` into one feed per platform, so installed copies see a release as an
+update only after every platform job has built, tested, and uploaded it.
+
 ### Signing and notarization
 
 The matrix is signing-ready but builds remain possible when credentials are not
@@ -242,7 +270,8 @@ gh release view v1.0.0 \
   --json tagName,name,isDraft,isPrerelease,url,assets
 ```
 
-Confirm the tag target, all twelve expected installer/checksum assets, and the
+Confirm the tag target, all twelve expected installer/checksum assets, the
+three auto-update feeds (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`), and the
 workflow's signing state. A release may be upgraded later to signing-required,
 auto-updated, or package-manager delivery without changing the local-first
 desktop runtime.

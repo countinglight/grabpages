@@ -76,21 +76,27 @@ jobs:
             platform: mac
             arch: arm64
             build: "npm run electron:build:mac -- --arm64"
+            smoke: true
           - label: macOS x64
             runner: macos-latest
             platform: mac
             arch: x64
             build: "npm run electron:build:mac -- --x64"
+            # The hosted macOS runner is Apple silicon, so the Intel build is
+            # packaged here but cannot be launched for a smoke test.
+            smoke: false
           - label: Windows x64
             runner: windows-latest
             platform: win
             arch: x64
             build: "npm run electron:build:win -- --x64"
+            smoke: true
           - label: Linux x64
             runner: ubuntu-latest
             platform: linux
             arch: x64
             build: "npm run electron:build:linux -- --x64"
+            smoke: true
     runs-on: ${{ matrix.runner }}
     env:
       PACKAGE_VERSION: ${{ needs.prepare.outputs.tag }}
@@ -153,6 +159,16 @@ jobs:
               "release/GrabPages-$VERSION-linux-x64.deb"
           fi
 
+      - name: Smoke test packaged app
+        if: matrix.smoke
+        shell: bash
+        run: |
+          if [[ "${{ matrix.platform }}" == "linux" ]]; then
+            xvfb-run -a node scripts/smoke-test-package.mjs linux "${{ matrix.arch }}"
+          else
+            node scripts/smoke-test-package.mjs "${{ matrix.platform }}" "${{ matrix.arch }}"
+          fi
+
       - name: Prepare release upload
         shell: bash
         env:
@@ -161,6 +177,27 @@ jobs:
           VERSION="${PACKAGE_VERSION#v}"
           export PACKAGE_VERSION="$VERSION"
           node scripts/create-release-checksums.mjs "${{ matrix.platform }}" "${{ matrix.arch }}"
+          # Differential-download maps for the auto-updater.
+          shopt -s nullglob
+          for blockmap in release/*.blockmap; do
+            cp "$blockmap" release-upload/
+          done
+
+      - name: Stage auto-update feed
+        shell: bash
+        run: |
+          mkdir -p update-feed
+          for feed in release/latest*.yml; do
+            name="$(basename "$feed" .yml)"
+            cp "$feed" "update-feed/${name}-${{ matrix.arch }}.yml"
+          done
+          ls update-feed
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-feed-${{ matrix.platform }}-${{ matrix.arch }}
+          path: update-feed/
+          if-no-files-found: error
 
       - name: Upload platform assets
         shell: bash
@@ -169,9 +206,32 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: gh release upload "$TAG" release-upload/* --repo "$GITHUB_REPOSITORY"
 
+  update-feed:
+    name: Publish auto-update feed
+    needs: [prepare, publish-platform]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: update-feed-*
+          path: update-feed-parts
+
+      - name: Merge and upload feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          node scripts/merge-update-feeds.mjs update-feed-parts update-feed
+          cat update-feed/*.yml
+          gh release upload "$TAG" update-feed/*.yml --clobber --repo "$GITHUB_REPOSITORY"
+
   verify:
     name: Verify complete release
-    needs: [prepare, publish-platform]
+    needs: [prepare, publish-platform, update-feed]
     runs-on: ubuntu-latest
     steps:
       - name: Verify expected asset names
@@ -187,6 +247,7 @@ jobs:
             win-x64-setup.exe win-x64-portable.exe \
             linux-x64.AppImage linux-x64.deb \
             mac-arm64.sha256 mac-x64.sha256 \
-            win-x64.sha256 linux-x64.sha256; do
+            win-x64.sha256 linux-x64.sha256 \
+            latest.yml latest-mac.yml latest-linux.yml; do
             jq -e --arg suffix "$suffix" '.assets | map(.name) | any(endswith($suffix))' release.json
           done

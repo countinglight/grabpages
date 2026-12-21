@@ -568,10 +568,9 @@ the repository, npm scripts, and packaged CLI.
 After Phase 1:
 
 - require signing and notarization for every supported platform;
-- add Electron auto-update feeds and staged rollout;
+- staged rollout for the Electron auto-update feed (feeds shipped after 1.0);
 - evaluate WinGet, Homebrew Cask, Flathub, and Snap;
-- add release smoke tests that launch packaged applications and exercise GUI
-  and CLI entry points;
+- extend the packaged smoke tests (shipped after 1.0) to the macOS x64 build;
 - consider a private hosted crawler only after the web security model in
   `spec-SPA.md` passes a dedicated review.
 

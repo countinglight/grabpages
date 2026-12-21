@@ -35,3 +35,8 @@ nsis:
   allowToChangeInstallationDirectory: true
 portable:
   artifactName: GrabPages-${version}-win-${arch}-portable.${ext}
+publish:
+  provider: github
+  owner: countinglight
+  repo: grabpages
+  releaseType: release
