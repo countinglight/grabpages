@@ -45,6 +45,8 @@ Options:
   --version
 `
 
+const CHROMIUM_FLAG_SWITCHES = new Set(['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'])
+
 interface CliInvocation {
   options: CrawlOptions
   outputPath: string
@@ -181,6 +183,10 @@ function parseArguments(argv: string[]): CliInvocation {
     }
     if (argument === '--no-fallback') {
       fallbackToFullPage = false
+      continue
+    }
+    if (CHROMIUM_FLAG_SWITCHES.has(argument)) {
+      // Consumed by Electron/Chromium itself (for example --no-sandbox on Linux CI).
       continue
     }
     if (!argument.startsWith('--')) {

@@ -48,6 +48,8 @@ for (const path of pages) {
   }
   if (!html.includes('countinglight/grabpages')) {
     fail(`${path} does not link to the GrabPages GitHub repository.`)
+  }  if (!html.includes('Published by <a href="https://www.countinglight.com/">Counting Light, LLC</a>')) {
+    fail(`${path} does not name Counting Light, LLC as publisher.`)
   }
 }
 
