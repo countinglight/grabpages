@@ -212,6 +212,14 @@ export function describeError(error: unknown): UserError {
     return { ...ROBOTS_BLOCKED, technical }
   }
 
+  if (/^HTTP \d+ rate limited$/.test(technical)) {
+    return {
+      message: 'The site is limiting how quickly pages can be opened, so this page was skipped.',
+      suggestion: 'Wait a few minutes, then try again with fewer pages.',
+      technical,
+    }
+  }
+
   if (!(error instanceof Error) && typeof error !== 'string') {
     return { message: 'Something unexpected went wrong.', suggestion: 'Try again.' }
   }

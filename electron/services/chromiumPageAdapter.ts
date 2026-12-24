@@ -4,13 +4,17 @@ import { readFileSync } from 'node:fs'
 import type { CrawlOptions } from '../../shared/contracts/crawl.js'
 import type { PageAdapter, LoadedPage, RenderedPage } from './pageAdapter.js'
 import { isAllowedByRobots } from './robotsPolicy.js'
-import { isNavigationLikeName, isNarrowLinkColumn } from './extractionPolicy.js'
+import { isNavigationLikeName, isNarrowLinkColumn, isPaginationLikeName } from './extractionPolicy.js'
+import { isRetryableStatus, retryDelayMilliseconds } from './retryPolicy.js'
+import { READER_CSS, REVEAL_PAGE_SCRIPT } from './readerDocument.js'
 
 const require = createRequire(import.meta.url)
 const READABILITY_SOURCE = readFileSync(
   require.resolve('@mozilla/readability/Readability.js'),
   'utf8',
 )
+
+const MAX_REVEAL_HEIGHT = 20_000
 
 export class ChromiumPageAdapter implements PageAdapter {
   private window?: BrowserWindow
@@ -79,6 +83,7 @@ export class ChromiumPageAdapter implements PageAdapter {
       this.currentUrl = browser.webContents.getURL()
     }
     this.throwIfCancelled(signal)
+    await this.revealPage(browser, signal)
 
     let extraction:
       | { mode: 'clean'; confidence: number; reason: string }
@@ -94,9 +99,6 @@ export class ChromiumPageAdapter implements PageAdapter {
       )
     }
 
-    if (!browser.webContents.debugger.isAttached()) {
-      browser.webContents.debugger.attach('1.3')
-    }
     await browser.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
       media: options.honorPrintStyles ? 'print' : 'screen',
     })
@@ -117,6 +119,34 @@ export class ChromiumPageAdapter implements PageAdapter {
       mode: extraction.mode,
       confidence: extraction.confidence,
       reason: extraction.reason,
+    }
+  }
+
+  /**
+   * Runs the reveal script in a very tall viewport. A hidden window draws only about one
+   * frame a second, so showing most of the page at once is far faster than many short scrolls.
+   */
+  private async revealPage(browser: BrowserWindow, signal: AbortSignal): Promise<void> {
+    if (!browser.webContents.debugger.isAttached()) {
+      browser.webContents.debugger.attach('1.3')
+    }
+    const { debugger: devtools } = browser.webContents
+    const pageHeight = await browser.webContents.executeJavaScript(
+      'document.documentElement.scrollHeight',
+      true,
+    ) as number
+    await devtools.sendCommand('Emulation.setDeviceMetricsOverride', {
+      width: 0,
+      height: Math.min(MAX_REVEAL_HEIGHT, Math.max(900, Math.ceil(pageHeight))),
+      deviceScaleFactor: 0,
+      mobile: false,
+    })
+    try {
+      await this.withAbort(browser.webContents.executeJavaScript(REVEAL_PAGE_SCRIPT, true), signal)
+    } finally {
+      if (!browser.isDestroyed()) {
+        await devtools.sendCommand('Emulation.clearDeviceMetricsOverride')
+      }
     }
   }
 
@@ -155,7 +185,51 @@ export class ChromiumPageAdapter implements PageAdapter {
     return this.window
   }
 
+  /** Loads a page, waiting and retrying when the site says it is rate limiting. */
   private async load(
+    browser: BrowserWindow,
+    url: string,
+    options: CrawlOptions,
+    signal: AbortSignal,
+  ): Promise<{ contentType: string | undefined }> {
+    for (let attempt = 0; ; attempt += 1) {
+      const { status, contentType } = await this.loadOnce(browser, url, options, signal)
+      if (!isRetryableStatus(status)) {
+        return { contentType }
+      }
+      const delay = retryDelayMilliseconds(attempt)
+      if (delay === undefined) {
+        throw new Error(`HTTP ${status} rate limited`)
+      }
+      await this.waitForQuiet(delay, signal)
+    }
+  }
+
+  private async loadOnce(
+    browser: BrowserWindow,
+    url: string,
+    options: CrawlOptions,
+    signal: AbortSignal,
+  ): Promise<{ status: number; contentType: string | undefined }> {
+    let status = 0
+    const recordStatus = (_event: unknown, _url: string, httpResponseCode: number) => {
+      status = httpResponseCode
+    }
+    browser.webContents.on('did-navigate', recordStatus)
+    try {
+      return { ...(await this.navigate(browser, url, options, signal)), status }
+    } catch (error) {
+      // An error response without a body rejects the load, but is still worth retrying.
+      if (isRetryableStatus(status) && !signal.aborted) {
+        return { status, contentType: undefined }
+      }
+      throw error
+    } finally {
+      browser.webContents.off('did-navigate', recordStatus)
+    }
+  }
+
+  private async navigate(
     browser: BrowserWindow,
     url: string,
     options: CrawlOptions,
@@ -229,6 +303,7 @@ export class ChromiumPageAdapter implements PageAdapter {
         const repeatedSelectors = ${JSON.stringify(selectors)}
         const isNavigationLikeName = ${isNavigationLikeName.toString()}
         const isNarrowLinkColumn = ${isNarrowLinkColumn.toString()}
+        const isPaginationLikeName = ${isPaginationLikeName.toString()}
         const originalTitle = document.title
         const visible = node => {
           const style = getComputedStyle(node)
@@ -289,6 +364,11 @@ export class ChromiumPageAdapter implements PageAdapter {
         document.querySelectorAll('[class], [id]').forEach(node => {
           if (isNavigationLikeName((node.id + ' ' + node.className).trim())) {
             structuralNoise.add(node)
+          } else if (
+            isPaginationLikeName((node.id + ' ' + node.className).trim()) &&
+            (node.innerText || '').trim().length <= 600
+          ) {
+            structuralNoise.add(node)
           }
         })
         for (const selector of repeatedSelectors) {
@@ -331,6 +411,11 @@ export class ChromiumPageAdapter implements PageAdapter {
           .sort((left, right) => (right.innerText || '').length - (left.innerText || '').length)
         const originalSemantic = semanticCandidates[0] || null
         originalSemantic?.setAttribute(semanticAttribute, '')
+
+        for (const media of document.querySelectorAll('img, svg, video, canvas')) {
+          const rect = media.getBoundingClientRect()
+          if (rect.width > 0) media.setAttribute('data-grabpages-width', String(Math.ceil(rect.width)))
+        }
 
         const totalText = (document.body.innerText || '').replace(/\\\\s+/g, ' ').trim().length
         const working = document.cloneNode(true)
@@ -393,17 +478,9 @@ export class ChromiumPageAdapter implements PageAdapter {
         }
 
         const style = document.createElement('style')
-        style.textContent = \`
-          body.grabpages-reader { margin: 0; color: #172033; background: #fff; }
-          .grabpages-reader-shell { max-width: 860px; margin: 0 auto; padding: 28px 34px; font: 12pt/1.55 system-ui, sans-serif; }
-          .grabpages-reader-source { margin: 0 0 22px; color: #607582; font-size: 9pt; overflow-wrap: anywhere; }
-          .grabpages-reader-shell img, .grabpages-reader-shell video, .grabpages-reader-shell canvas { max-width: 100%; height: auto; }
-          .grabpages-reader-shell table { max-width: 100%; border-collapse: collapse; }
-          .grabpages-reader-shell pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-          nav, aside, footer, header { display: none !important; }
-          h1, h2, h3 { break-after: avoid; }
-          table, figure, pre, blockquote { break-inside: avoid; }
-        \`
+        style.textContent = ${JSON.stringify(READER_CSS)}
+        // Site layouts reserve empty space (tall sections, aspect-ratio boxes) that turns
+        // into blank PDF pages, so keep only the size each picture was displayed at.
         const shell = document.createElement('article')
         shell.className = 'grabpages-reader-shell'
         const heading = document.createElement('h1')
@@ -413,6 +490,16 @@ export class ChromiumPageAdapter implements PageAdapter {
         source.textContent = location.href
         const content = document.createElement('div')
         content.innerHTML = html
+        content.className = 'grabpages-reader-content'
+        const firstHeading = content.querySelector('h1')
+        const plain = value => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
+        const headingText = plain(firstHeading && firstHeading.textContent)
+        if (headingText && plain(originalTitle).startsWith(headingText)) {
+          firstHeading.remove()
+        }
+        for (const media of content.querySelectorAll('[data-grabpages-width]')) {
+          media.style.setProperty('width', media.getAttribute('data-grabpages-width') + 'px', 'important')
+        }
         shell.append(heading, source, content)
         document.body.className = 'grabpages-reader'
         document.body.replaceChildren(style, shell)

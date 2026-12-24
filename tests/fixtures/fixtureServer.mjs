@@ -20,17 +20,42 @@ const article = (title, links) =>
   </main>
   <footer>Repeated footer and copyright notice.</footer>`
 
+// Mimics site builders that show text only once it scrolls into view, inside tall sections.
+// Each paragraph gets its text on reveal, so the manifest's character count shows whether
+// the page was scrolled before capture.
+const revealParagraphs = 40
+const reveal = `<!doctype html><title>Reveal</title>
+  <style>section { min-height: 100vh; padding: 220px 0 } p { min-height: 60px; opacity: 0 } p.shown { opacity: 1 }</style>
+  <main><section>${'<p></p>'.repeat(revealParagraphs)}</section>
+  <section class="item-pagination"><a href="/b">Previous</a></section></main>
+  <script>
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting || entry.target.textContent) return
+      entry.target.textContent = 'This sentence appears only after the reader scrolls down to it.'
+      entry.target.className = 'shown'
+    }))
+    document.querySelectorAll('p').forEach(node => observer.observe(node))
+  </script>`
+let busyRequests = 0
+
 const pages = {
   '/': article('A', '<a href="/b">B</a><a href="/c">C</a>'),
   '/b': article('B', '<a href="/d">D</a><a href="/">A</a>'),
   '/c': article('C', ''),
   '/d': article('D', ''),
+  '/reveal': reveal,
+  '/busy': article('Busy', ''),
 }
 
 const server = createServer((request, response) => {
   if (request.url === '/robots.txt') {
     response.writeHead(200, { 'content-type': 'text/plain' })
     response.end('User-agent: *\\nAllow: /\\n')
+    return
+  }
+  if (request.url === '/busy' && (busyRequests += 1) === 1) {
+    response.writeHead(429, { 'content-type': 'text/html; charset=utf-8' })
+    response.end('<title>429 Too Many Requests</title>')
     return
   }
   const body = pages[request.url ?? '/']

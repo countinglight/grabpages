@@ -38,6 +38,13 @@ describe('describeError', () => {
     expect(described.suggestion).toContain('Respect robots.txt')
   })
 
+  it('explains a page skipped because the site limits requests', () => {
+    const described = describeError(new Error('HTTP 429 rate limited'))
+
+    expect(described.message).toContain('limiting how quickly')
+    expect(described.technical).toBe('HTTP 429 rate limited')
+  })
+
   it('turns a Zod validation failure into a message naming the field', () => {
     const parsed = z.object({ depth: z.number().int().min(0) }).safeParse({ depth: -1 })
     if (parsed.success) {
