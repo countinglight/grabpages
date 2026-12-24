@@ -6,7 +6,7 @@ import type { PageAdapter, LoadedPage, RenderedPage } from './pageAdapter.js'
 import { isAllowedByRobots } from './robotsPolicy.js'
 import { isNavigationLikeName, isNarrowLinkColumn, isPaginationLikeName } from './extractionPolicy.js'
 import { isRetryableStatus, retryDelayMilliseconds } from './retryPolicy.js'
-import { READER_CSS, REVEAL_PAGE_SCRIPT } from './readerDocument.js'
+import { READER_CSS, REVEAL_PAGE_SCRIPT, WAIT_FOR_IMAGES_SCRIPT } from './readerDocument.js'
 
 const require = createRequire(import.meta.url)
 const READABILITY_SOURCE = readFileSync(
@@ -95,6 +95,10 @@ export class ChromiumPageAdapter implements PageAdapter {
         browser,
         options,
         repeatedSelectors,
+        signal,
+      )
+      await this.withAbort(
+        browser.webContents.executeJavaScript(WAIT_FOR_IMAGES_SCRIPT, true),
         signal,
       )
     }
@@ -500,6 +504,7 @@ export class ChromiumPageAdapter implements PageAdapter {
         for (const media of content.querySelectorAll('[data-grabpages-width]')) {
           media.style.setProperty('width', media.getAttribute('data-grabpages-width') + 'px', 'important')
         }
+        for (const image of content.querySelectorAll('img')) image.loading = 'eager'
         shell.append(heading, source, content)
         document.body.className = 'grabpages-reader'
         document.body.replaceChildren(style, shell)

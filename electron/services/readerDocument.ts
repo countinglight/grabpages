@@ -1,3 +1,19 @@
+/** Waits, for a bounded time, until every picture in the document can be drawn. */
+const WAIT_FOR_IMAGES = `async () => {
+  const pending = Array.from(document.images).filter(image =>
+    !image.complete && (image.currentSrc || image.src || image.srcset))
+  await Promise.race([
+    Promise.all(pending.map(image => new Promise(resolve => {
+      image.addEventListener('load', resolve, { once: true })
+      image.addEventListener('error', resolve, { once: true })
+    }))),
+    new Promise(resolve => setTimeout(resolve, 10000))
+  ])
+}`
+
+/** Rebuilding the page as a reader document recreates its pictures, which then load again. */
+export const WAIT_FOR_IMAGES_SCRIPT = `(${WAIT_FOR_IMAGES})()`
+
 /**
  * Scrolls through the page the way a reader would. Many sites keep text transparent, or
  * leave images unloaded, until they scroll into view; printed without this, those parts
@@ -16,14 +32,7 @@ export const REVEAL_PAGE_SCRIPT = `(async () => {
     await Promise.race([twoFrames(), pause(1500)])
     await pause(50)
   }
-  const pending = Array.from(document.images).filter(image => image.currentSrc && !image.complete)
-  await Promise.race([
-    Promise.all(pending.map(image => new Promise(resolve => {
-      image.addEventListener('load', resolve, { once: true })
-      image.addEventListener('error', resolve, { once: true })
-    }))),
-    pause(5000)
-  ])
+  await (${WAIT_FOR_IMAGES})()
   window.scrollTo({ top: 0, behavior: 'instant' })
   await pause(100)
   for (const animation of document.getAnimations()) {
