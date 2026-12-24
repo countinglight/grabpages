@@ -376,7 +376,7 @@ async function buildPdf(): Promise<void> {
         <label
           v-tooltip="'Destination for the merged PDF. A JSON manifest is written alongside it for audit and diagnostics.'"
         >
-          Output PDF
+          Save PDF as
           <div class="path-control">
             <input v-model="outputPath" placeholder="Choose or enter a destination" />
             <button type="button" :disabled="isRunning" @click="chooseOutput">Browse</button>

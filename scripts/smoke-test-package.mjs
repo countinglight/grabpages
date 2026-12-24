@@ -64,12 +64,49 @@ await step('CLI crawl writes a PDF and manifest', async () => {
   }
 })
 
+await step('scroll-revealed text is captured without blank pages', async () => {
+  const [page] = await crawlFixture('/reveal')
+  const characters = Number(/(\d+) characters/.exec(page.extractionReason ?? '')?.[1] ?? 0)
+  if (characters < 2400) fail(`Only ${characters} characters were captured: ${page.extractionReason}`)
+  if (page.pdfPageCount > 4) fail(`Expected at most 4 PDF pages, got ${page.pdfPageCount}.`)
+})
+
+await step('a rate-limited page is retried', async () => {
+  const [page] = await crawlFixture('/busy')
+  if (page.title !== 'Busy' || page.status !== 'complete') {
+    fail(`Expected the page after a retry, got "${page.title}" (${page.status}).`)
+  }
+})
+
 await step('GUI window loads the renderer and preload bridge', async () => {
   const { stdout } = await run([...extraArgs, '--smoke-test'], 90_000)
   if (!stdout.includes('GUI smoke test:')) fail('The GUI smoke test did not report a result.')
 })
 
 console.log('All packaged smoke tests passed.')
+
+async function crawlFixture(path) {
+  const server = await startFixtureServer()
+  const outputDirectory = mkdtempSync(join(tmpdir(), 'grabpages-smoke-'))
+  const manifestPath = join(outputDirectory, 'fixture.json')
+  try {
+    await run(
+      [
+        ...extraArgs,
+        '--url', `http://127.0.0.1:4179${path}`,
+        '--output', join(outputDirectory, 'fixture.pdf'),
+        '--manifest', manifestPath,
+        '--depth', '0',
+        '--no-respect-robots',
+        '--silent',
+      ],
+      90_000,
+    )
+    return JSON.parse(readFileSync(manifestPath, 'utf8')).pages
+  } finally {
+    server.kill()
+  }
+}
 
 function findExecutable() {
   if (!existsSync(releaseDirectory)) fail(`No release directory at ${releaseDirectory}. Build first.`)

@@ -8,6 +8,7 @@ import {
 import {
   isNavigationLikeName,
   isNarrowLinkColumn,
+  isPaginationLikeName,
 } from '../../electron/services/extractionPolicy.js'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -123,6 +124,8 @@ describe('CrawlOrchestrator', () => {
     expect(isNavigationLikeName('table_cell_leftside')).toBe(true)
     expect(isNavigationLikeName('primary-sidebar navigation-menu')).toBe(true)
     expect(isNavigationLikeName('body_normal')).toBe(false)
+    expect(isPaginationLikeName('itemPagination item-pagination--prev-next')).toBe(true)
+    expect(isPaginationLikeName('page-section')).toBe(false)
     expect(
       isNarrowLinkColumn(
         { width: 212, linkCount: 10, textLength: 427 },

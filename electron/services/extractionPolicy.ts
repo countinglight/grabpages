@@ -24,6 +24,14 @@ export function isNavigationLikeName(value: string): boolean {
   return tokens.some((token) => navigationNames.has(token))
 }
 
+export function isPaginationLikeName(value: string): boolean {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((token) => token === 'pagination' || token === 'pager')
+}
+
 export function isNarrowLinkColumn(
   candidate: ColumnMetrics,
   siblingWidths: number[],
