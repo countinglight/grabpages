@@ -2,6 +2,7 @@
   "name": "grabpages",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Cross-platform website tree to PDF aggregator",
   "author": "Vlad Sadovsky <vlads_work@outlook.com>",
   "main": "dist-electron/main.js",
